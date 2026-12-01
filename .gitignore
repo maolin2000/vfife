@@ -1,0 +1,38 @@
+__pycache__/
+*.pyc
+*.egg-info/
+results/
+*.h5
+*.xdmf
+.pytest_cache/
+.pytest-tmp*/
+.pytest-tmp3/
+.tmp_*/
+.warp_cache*/
+.warp-cache/
+.local-deps/
+.warp-cache_e03/
+
+# Actions logs downloaded from GitHub, and one-off helper scripts
+logs/
+publish.sh
+push_clean.sh
+normalise_line_endings.sh
+ci-workflow.yml
+
+# RAW DATA LIVES OUTSIDE THIS REPOSITORY, in ../data/ -- one directory per
+# source, each with a SOURCE.md, not under verification/ excluded here: 2.3 GB
+# inside a git working tree, held back by two lines of .gitignore, is a trap
+# rather than a rule (one `git add -A`,
+# one `git clean -xfd`, one fresh clone), and a 2.6 GB repository cannot be
+# backed up or cloned like a repository.
+#
+# What the contracts read is the EXTRACT -- verification/*.txt, two columns
+# of numbers with the source in the file header -- so this repository is
+# self-contained without the raw data. See verification/README.md.
+
+# scratch cases for pictures and probes; no contracts, not scanned by tests
+cases/scratch/
+
+# sync tarballs from the cloud session
+_stage*.tgz

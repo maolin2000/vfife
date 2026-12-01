@@ -1,0 +1,15 @@
+name: Question or request
+description: How to model something, whether vfife can do it, or a feature that is missing
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [user manual](https://github.com/maolin2000/vfife/blob/master/docs/user_manual.md)
+        first; section 16 lists what vfife does not do.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What you want to analyse, and what you have tried.
+    validations:
+      required: true

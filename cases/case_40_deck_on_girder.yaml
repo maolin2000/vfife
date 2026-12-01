@@ -1,0 +1,57 @@
+# case_40 -- a deck slab cast on its girder: plates in a frame model,
+# set off their nodes, born in a later step.
+#
+# A 4 m steel cantilever girder (beam: A 4000 mm2, I 8e6 mm4) carries a
+# 1 m wide, 20 mm deck plate whose mid-surface is 200 mm above the girder's
+# axis (`offset: 0.2`, MITC4 on rigid arms). The plate's nu is 0, so it is a
+# beam's flange and the composite is the T beam of the parallel-axis rule:
+#     y = A_p e / (A_p + A_b),  EI = E (I_b + A_b y^2 + I_p + A_p (e - y)^2)
+#
+# Step 1, girder: 1 kN at the tip on the girder alone (the deck not yet
+# built: its corners off the girder are dormant). w = P1 L^3 / (3 E I_b) =
+# 13.333 mm.
+# Step 2, deck: the plates are born, stress-free on the girder's tangent
+# (their corners carried rigidly by the girder nodes they are reached from):
+# the tip does not move.
+# Step 3, load: 20 kN more, on the T beam: + P2 L^3 / (3 E I) = 15.023 mm,
+# 28.357 mm in all. The plate model is 1.5% softer (shear and shear lag over
+# the 1 m flange).
+version: 1
+name: case_40_deck_on_girder
+units: {length: m, force: N, stress: Pa}
+mesh: {type: gmsh, path: ../benchmarks/assets/deck_on_girder.msh}
+
+materials:
+  steel: {type: linear_elastic, E: 2.0e+11, nu: 0.3, rho: 7850.0}
+  flange: {type: linear_elastic, E: 2.0e+11, nu: 0.0, rho: 7850.0}
+
+sections:
+  girder: {type: beam, material: steel, shape: general, area: 4.0e-3, iy: 8.0e-6, iz: 8.0e-6, j: 1.0e-6}
+  deck: {type: shell, material: flange, thickness: 0.02, offset: 0.2}
+
+assign:
+  - {region: girder, section: girder, orientation: [0, 1, 0]}
+  - {region: deck, section: deck}
+
+constraints:
+  - {region: root, dofs: [1, 1, 1, 1, 1, 1]}
+  - {region: root_edge, dofs: [1, 1, 1, 1, 1, 1]}
+
+steps:
+  - name: girder
+    loads: [{region: tip, vector: [0, 0, -1.0e+3], keep: true}]
+    load_steps: 2
+  - name: deck
+    activate: [deck]
+    load_steps: 2
+  - name: load
+    loads: [{region: tip, vector: [0, 0, -2.0e+4], keep: true}]
+    load_steps: 4
+
+solver: {mode: static, backend: numpy, tolerance: 1.0e-7}
+
+output:
+  path: results/case_40_deck_on_girder.h5
+  fields: [displacement, rotation, bending_y, plate_built, plate_membrane_x, plate_moment_x, plate_von_mises_top]
+  monitors:
+    w: {kind: displacement, region: tip, dof: z}

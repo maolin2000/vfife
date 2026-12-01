@@ -1,0 +1,75 @@
+version: 1
+case: case_39_bearing_with_stop
+classification: analytical
+reference: >-
+  Closed form, three connectors in parallel on one pair of nodes. Locked,
+  100 kN is shared by the 1 GN/m lock and the isolator's k1 = 20 MN/m:
+  the lock carries P kl / (k1 + kl) = 98.039 kN. With the lock removed the
+  isolator yields and the deck runs into the 10 mm stop:
+  fy + k2 (u - u_y) + k_s (u - gap) = P gives u = 2.055e6 / 2.02e8 =
+  10.1733 mm, the stop k_s (u - gap) = 34.653 kN and the isolator
+  65.347 kN. Unloaded, the isolator comes back on k1, the stop opens at
+  10 mm, and the deck rests at the isolator's slip u - F_b / k1 = 6.9059 mm,
+  where both carry nothing.
+metrics:
+  - id: lock
+    description: the lock's force under the first load, before it is removed
+    source: field
+    name: connector_force_y
+    location: {index: 2}
+    frame: all
+    reduction: max
+    expect: {target: 98039.2, rtol: 1.0e-6}
+  - id: lock_removed
+    description: the removed lock carries nothing at the end
+    source: field
+    name: connector_force_y
+    location: {index: 2}
+    reduction: final
+    expect: {target: 0.0, atol: 1.0e-6}
+  - id: u_peak
+    description: the deck's travel with the lock removed, into the stop
+    source: monitor
+    name: u
+    reduction: max
+    expect: {target: 1.017327e-2, rtol: 1.0e-6}
+  - id: stop
+    description: the stop's force at the peak
+    source: field
+    name: connector_force_y
+    location: {index: 1}
+    frame: all
+    reduction: max
+    expect: {target: 34653.47, rtol: 1.0e-5}
+  - id: isolator
+    description: the isolator's force at the peak, past its yield
+    source: field
+    name: connector_force_y
+    location: {index: 0}
+    frame: all
+    reduction: max
+    expect: {target: 65346.53, rtol: 1.0e-5}
+  - id: rest
+    description: unloaded, the deck rests at the isolator's slip
+    source: monitor
+    name: u
+    reduction: final
+    expect: {target: 6.905941e-3, rtol: 1.0e-6}
+  - id: stop_open
+    description: the stop has opened again
+    source: field
+    name: connector_force_y
+    location: {index: 1}
+    reduction: final
+    expect: {target: 0.0, atol: 1.0e-6}
+  - id: equilibrium
+    description: the anchor takes the whole 100 kN through the three steps
+    source: monitor
+    name: H
+    reduction: min
+    expect: {target: -1.0e+5, rtol: 1.0e-9}
+  - id: residual
+    source: diagnostic
+    name: residual
+    reduction: final
+    expect: {upper: 1.0e-9}

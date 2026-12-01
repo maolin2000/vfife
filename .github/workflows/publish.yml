@@ -1,0 +1,57 @@
+# Publishes a release to PyPI when its tag is pushed to the public
+# repository, by trusted publishing: PyPI knows this workflow, so no token is
+# stored anywhere. Setup, once, on pypi.org: Your account -> Publishing ->
+# add a pending publisher (project vfife, owner maolin2000, repository vfife,
+# workflow publish.yml, environment pypi).
+#
+# The wheel and the sdist are built from the tag, checked (twine check), and
+# installed into a clean environment that must run a case before anything is
+# uploaded.
+name: publish
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    if: github.repository == 'maolin2000/vfife'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: The tag is the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          ls dist | grep -q "vfife-${v}-py3-none-any.whl" || { echo "tag $GITHUB_REF_NAME, wheel $(ls dist)"; exit 1; }
+      - name: Install the wheel and run a case
+        run: |
+          python -m venv /tmp/v
+          /tmp/v/bin/pip install dist/*.whl
+          cd /tmp && /tmp/v/bin/vfife new girder g1 && /tmp/v/bin/vfife run g1.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    if: github.repository == 'maolin2000/vfife' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

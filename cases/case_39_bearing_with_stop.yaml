@@ -1,0 +1,82 @@
+# case_39 -- connectors in parallel: an isolator, the stop that limits
+# its travel, and a temporary lock removed in a later step, on one bearing.
+#
+# One connector line from a fixed anchor up to the deck node; the deck may
+# only move along x. Its section is `type: composite` with three connector
+# parts, each a member on the same two nodes (vfife/prep/composite.py):
+#
+#   isolator  bilinear on uy (global x): k1 20 MN/m, k2 2 MN/m, fy 50 kN
+#   stop      a gap on uy, +-10 mm, 200 MN/m beyond it
+#   lock      a linear 1 GN/m on uy, born with the bearing, removed in step 2
+#
+# Step 1, locked: 100 kN on the deck. The lock and the isolator share it
+# elastically: u = P / (k1 + kl) = 0.098 mm, the lock 98.04 kN.
+# Step 2, released (`deactivate: [bearing~3]`): the lock's force goes onto
+# the other two. The isolator yields and the deck travels into the stop:
+#     fy + k2 (u - u_y) + k_s (u - gap) = P   ->  u = 10.1733 mm,
+#     the isolator 65.347 kN, the stop 34.653 kN.
+# Step 3, unloaded: the deck comes back elastically, the stop opens, and it
+# rests where the isolator's force is zero: its slip, u - F_b / k1 = 6.9059 mm.
+#
+# The same three laws as OpenSees' or SAP2000's links in parallel on one
+# pair of nodes; the stop is a gap, the one law for a limit.
+version: 1
+name: case_39_bearing_with_stop
+units: {length: m, force: N, stress: Pa}
+mesh: {type: gmsh, path: ../benchmarks/assets/bearing_with_stop.msh}
+
+materials:
+  steel: {type: linear_elastic, E: 2.0e+11, nu: 0.3, rho: 7850.0}
+
+sections:
+  # the chord is vertical: local ux is the vertical spring, and with
+  # orientation [1, 0, 0] local uy is global x
+  isolator:
+    type: connector
+    material: steel
+    stiffness: [1.0e+10, 0, 0, 0, 0, 0]
+    laws:
+      uy: {type: bilinear, k1: 2.0e+7, k2: 2.0e+6, fy: 5.0e+4}
+  stop:
+    type: connector
+    laws:
+      uy: {type: gap, lo: -0.01, hi: 0.01, stiffness: 2.0e+8}
+  lock:
+    type: connector
+    stiffness: [0, 1.0e+9, 0, 0, 0, 0]
+  bearing:
+    type: composite
+    parts:
+      - {section: isolator}
+      - {section: stop}
+      - {section: lock}
+
+assign:
+  - {region: bearing, section: bearing, orientation: [1, 0, 0]}
+
+constraints:
+  - {region: anchor, dofs: [1, 1, 1, 1, 1, 1]}
+  - {region: deck, dofs: [0, 1, 1, 1, 1, 1]}
+
+steps:
+  - name: locked
+    loads: [{region: deck, vector: [1.0e+5, 0, 0], keep: true}]
+    load_steps: 4
+  - name: released
+    deactivate: [bearing~3]
+    load_steps: 10
+  - name: unloaded
+    loads: [{region: deck, vector: [-1.0e+5, 0, 0], keep: true}]
+    load_steps: 10
+
+solver:
+  mode: static
+  backend: numpy
+  tolerance: 1.0e-9
+
+output:
+  path: results/case_39_bearing_with_stop.h5
+  fields: [displacement, connector_force_y, connector_slip_uy]
+  monitors:
+    u: {kind: displacement, region: deck, dof: x}
+    H: {kind: reaction, region: anchor, dof: x}
